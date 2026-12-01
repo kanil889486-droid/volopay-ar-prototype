@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volopay AR – Prototype</title>
+<style>
+:root{--navy:#0B1F4B;--purple:#6D3FD6;--lav:#F1ECFB;--ink:#1f2937;--grey:#6b7280;--line:#e5e7eb;--green:#047857;--greenbg:#d1fae5;--amber:#92400e;--amberbg:#fef3c7;--bg:#f7f7fb;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+.demo{background:#fff7d6;color:#7a5a00;border-bottom:1px solid #f0d98a;padding:8px 16px;text-align:center;font-size:13px}
+header{background:var(--navy);color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header h1{margin:0;font-size:22px;letter-spacing:.5px}
+header span{color:#c9b6f5;font-size:13px}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.step{flex:1;min-width:130px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--grey)}
+.step b{display:block;color:var(--navy);font-size:12px}
+.step.done{background:var(--lav);border-color:var(--purple);color:var(--purple)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi .n{font-size:26px;font-weight:bold;color:var(--navy)}
+.kpi .l{font-size:12px;color:var(--grey);margin-top:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:18px}
+.panel h2{margin:0 0 12px;font-size:16px;color:var(--navy)}
+form{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:10px;align-items:end}
+label{font-size:12px;color:var(--grey);display:block;margin-bottom:4px}
+input,select{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}
+button{font:inherit;cursor:pointer;border:0;border-radius:6px;padding:9px 14px;background:var(--purple);color:#fff;font-weight:bold}
+button.sec{background:#fff;color:var(--purple);border:1px solid var(--purple)}
+button.sm{padding:6px 10px;font-size:12px}
+button:disabled{opacity:.5;cursor:default}
+.err{color:#b91c1c;font-size:12px;margin-top:8px;min-height:14px}
+.tw{overflow-x:auto;max-height:340px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th{text-align:left;font-size:12px;color:var(--grey);padding:8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+td{padding:9px 8px;border-bottom:1px solid var(--line)}
+.badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:12px;font-weight:bold}
+.paid{background:var(--greenbg);color:var(--green)}.pend{background:var(--amberbg);color:var(--amber)}.draft{background:#e5e7eb;color:#374151}.proc{background:var(--lav);color:var(--purple)}
+.log{font-size:13px;color:var(--grey);margin:0;padding-left:18px}.log li{margin:3px 0}
+.note{font-size:12px;color:var(--grey);margin-top:8px}
+#cust{display:none}
+.pay{max-width:480px;margin:10px auto;text-align:center}
+.pay .amt{font-size:34px;font-weight:bold;color:var(--navy);margin:8px 0}
+.pay table{min-width:0;text-align:left;margin:12px 0}
+.ok{color:var(--green);font-weight:bold}
+footer{text-align:center;color:var(--grey);font-size:12px;padding:0 16px 24px}
+@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}form{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="demo"><b>Demo only</b> – payment processing and automatic reconciliation are simulated. No real money is transferred.</div>
+<header><h1>Volopay AR</h1><span>Powered by Volopay | Accounting Partner: Zolvit</span></header>
+
+<main>
+<div class="steps" id="steps"></div>
+
+<section id="acct">
+  <h2 style="color:var(--navy);margin:0 0 10px">Volopay AR Dashboard</h2>
+  <div class="cards">
+    <div class="kpi"><div class="n" id="kTotal"></div><div class="l">Total invoices</div></div>
+    <div class="kpi"><div class="n" id="kPaid"></div><div class="l">Paid invoices</div></div>
+    <div class="kpi"><div class="n" id="kPend"></div><div class="l">Pending invoices</div></div>
+    <div class="kpi"><div class="n" id="kRec"></div><div class="l">Payments received</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>1 · Create Invoice</h2>
+    <form id="f">
+      <div><label>Customer name</label><input id="cName" placeholder="e.g. Acme Traders"></div>
+      <div><label>Invoice number</label><input id="cNo"></div>
+      <div><label>Amount (₹)</label><input id="cAmt" type="number" min="1" placeholder="25000"></div>
+      <div><label>Due date</label><input id="cDue" type="date"></div>
+      <button type="submit">Create Invoice</button>
+    </form>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Invoice Management</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <input type="search" id="searchInvoice" placeholder="Search invoice number or customer name" aria-label="Search invoices" style="flex:1;min-width:220px">
+      <button class="sec sm" id="resetDemo" type="button">Reset Demo</button>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Invoice</th><th>Customer</th><th>Amount</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="note">Illustrative dashboard layout; figures are sample data.</div>
+  </div>
+
+  <div class="panel">
+    <h2>Automatic Payment Matching – activity</h2>
+    <ul class="log" id="log"><li>No payments received yet in this session.</li></ul>
+  </div>
+</section>
+
+<section id="cust">
+  <button class="sec sm" id="back">← Back to accountant view</button>
+  <div class="panel pay">
+    <div style="color:var(--grey);font-size:12px">Customer payment page</div>
+    <h2 id="pTitle" style="margin:6px 0"></h2>
+    <div class="amt" id="pAmt"></div>
+    <table><tbody>
+      <tr><td style="color:var(--grey)">Invoice</td><td id="pNo"></td></tr>
+      <tr><td style="color:var(--grey)">Due date</td><td id="pDue"></td></tr>
+    </tbody></table>
+    <div style="text-align:left;margin-bottom:12px"><label>Payment method (simulated)</label>
+      <select id="pMeth"><option>UPI</option><option>Bank transfer</option></select></div>
+    <button id="payBtn" style="width:100%;padding:12px">Pay Now</button>
+    <div id="pMsg" style="margin-top:12px;min-height:20px"></div>
+  </div>
+</section>
+</main>
+<footer>Demo only – payment processing and automatic reconciliation are simulated. No real money is transferred.</footer>
+
+<script>
+var inv=[
+ {no:'INV-012',c:'XYZ Solutions',a:20000,d:'2026-12-20',s:'Pending'},
+ {no:'INV-011',c:'Nova Retail',a:18000,d:'2026-12-18',s:'Pending'},
+ {no:'INV-010',c:'Greenleaf Foods',a:14000,d:'2026-12-15',s:'Pending'},
+ {no:'INV-009',c:'Bright Studio',a:7500,d:'2026-12-12',s:'Pending'},
+ {no:'INV-008',c:'ABC Technologies',a:15000,d:'2026-11-30',s:'Paid – Matched'},
+ {no:'INV-007',c:'Kiran Logistics',a:10000,d:'2026-11-25',s:'Paid – Matched'},
+ {no:'INV-006',c:'Sapna Boutique',a:12000,d:'2026-11-20',s:'Paid – Matched'},
+ {no:'INV-005',c:'Metro Print Co',a:8000,d:'2026-11-15',s:'Paid – Matched'},
+ {no:'INV-004',c:'Lotus Clinics',a:9000,d:'2026-11-10',s:'Paid – Matched'},
+ {no:'INV-003',c:'Orbit Cabs',a:11000,d:'2026-11-05',s:'Paid – Matched'},
+ {no:'INV-002',c:'Pixel Works',a:10000,d:'2026-10-30',s:'Paid – Matched'},
+ {no:'INV-001',c:'Annapurna Caterers',a:10000,d:'2026-10-25',s:'Paid – Matched'}
+]; 
+var initialInv = JSON.parse(JSON.stringify(inv));
+var cur=null, flow=0, cust=null;
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]})}
+function inr(n){return '₹'+Number(n).toLocaleString('en-IN')}
+function fmtD(d){var p=d.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
+function cls(s){return s==='Paid – Matched'?'paid':s==='Pending'?'pend':s==='Draft'?'draft':'proc'}
+function find(no){return inv.filter(function(i){return i.no===no})[0]}
+
+function render(){
+  var paid=inv.filter(function(i){return i.s==='Paid – Matched'});
+  $('kTotal').textContent=inv.length;
+  $('kPaid').textContent=paid.length;
+  $('kPend').textContent=inv.length-paid.length;
+  $('kRec').textContent=inr(paid.reduce(function(t,i){return t+i.a},0));
+  var search = $('searchInvoice').value.trim().toLowerCase();
+  $('rows').innerHTML=inv.filter(function(i){
+    return !search || i.no.toLowerCase().includes(search) || i.c.toLowerCase().includes(search);
+  }).map(function(i){
+    var act='';
+    if(i.s==='Draft') act='<button class="sm" data-send="'+i.no+'">Send Invoice</button>';
+    else if(i.s==='Pending') act='<button class="sm sec" data-view="'+i.no+'">Open Customer View</button>';
+    else if(i.s!=='Paid – Matched') act='<span style="color:var(--grey);font-size:12px">Matching in progress…</span>';
+    else act='<span style="color:var(--grey);font-size:12px">—</span>';
+    return '<tr><td>'+esc(i.no)+'</td><td>'+esc(i.c)+'</td><td>'+inr(i.a)+'</td><td>'+fmtD(i.d)+'</td><td><span class="badge '+cls(i.s)+'">'+esc(i.s)+'</span></td><td>'+act+' <button class="sm sec" data-download="'+esc(i.no)+'" type="button">Download</button></td></tr>';
+  }).join('');
+  var names=['Create invoice','Send invoice','Customer pays','Automatic matching','Dashboard updates'];
+  var desc=['Enter customer, number, amount, due date','Click Send Invoice','Open customer view, Pay Now','Simulated reconciliation','Status: Paid – Matched'];
+  $('steps').innerHTML=names.map(function(n,k){return '<div class="step'+(k<flow?' done':'')+'"><b>'+(k+1)+'. '+n+'</b>'+desc[k]+'</div>'}).join('');
+}
+
+function downloadInvoice(no) {
+  var i = find(no);
+  if (!i) return;
+
+  var content = [
+    'VOLOPAY AR INVOICE',
+    '',
+    'Invoice Number: ' + i.no,
+    'Customer: ' + i.c,
+    'Amount: ' + inr(i.a),
+    'Due Date: ' + fmtD(i.d),
+    'Status: ' + i.s,
+    '',
+    'Demo only – payment processing is simulated.'
+  ].join('\\n');
+
+  var blob = new Blob([content], {type:'text/plain;charset=utf-8'});
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement('a');
+  link.href = url;
+  link.download = i.no + '.txt';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+$('searchInvoice').addEventListener('input', render);
+
+$('resetDemo').addEventListener('click', function() {
+  inv = JSON.parse(JSON.stringify(initialInv));
+  cur = null;
+  cust = null;
+  flow = 0;
+  logEmpty = true;
+  $('log').innerHTML = '<li>No payments received yet in this session.</li>';
+  $('searchInvoice').value = '';
+  $('acct').style.display = 'block';
+  $('cust').style.display = 'none';
+  $('pMsg').textContent = '';
+  defaults();
+  render();
+  alert('Demo has been reset successfully.');
+});
+
+function nextNo(){var m=0;inv.forEach(function(i){var n=parseInt(i.no.replace(/\D/g,''),10);if(n>m)m=n});return 'INV-'+String(m+1).padStart(3,'0')}
+function defaults(){
+  $('cNo').value=nextNo();
+  var d=new Date();d.setDate(d.getDate()+15);
+  $('cDue').value=d.toISOString().slice(0,10);
+}
+$('f').addEventListener('submit',function(e){
+  e.preventDefault();
+  var n=$('cName').value.trim(),no=$('cNo').value.trim(),a=parseFloat($('cAmt').value),d=$('cDue').value;
+  if(!n||!no||!(a>0)||!d){$('err').textContent='Please enter customer name, invoice number, a valid amount and a due date.';return}
+  if(find(no)){$('err').textContent='Invoice number already exists – please use a different one.';return}
+  $('err').textContent='';
+  inv.unshift({no:no,c:n,a:a,d:d,s:'Draft'});
+  cur=no;flow=1;
+  $('cName').value='';$('cAmt').value='';defaults();render();
+});
+$('rows').addEventListener('click',function(e){
+  var s=e.target.getAttribute('data-send');
+  var v=e.target.getAttribute('data-view');
+  var d=e.target.getAttribute('data-download');
+  if(d){downloadInvoice(d);return}
+  if(s){find(s).s='Pending';cur=s;flow=2;render()}
+  if(v){openCust(v)}
+});
+function openCust(no){
+  var i=find(no);cust=no;cur=no;
+  $('pTitle').textContent='Invoice for '+i.c;
+  $('pAmt').textContent=inr(i.a);$('pNo').textContent=i.no;$('pDue').textContent=fmtD(i.d);
+  $('payBtn').disabled=false;$('pMsg').innerHTML='';
+  $('acct').style.display='none';$('cust').style.display='block';window.scrollTo(0,0);
+}
+$('back').addEventListener('click',function(){$('cust').style.display='none';$('acct').style.display='block';render()});
+var logEmpty=true;
+function logAdd(t){var l=$('log');if(logEmpty){l.innerHTML='';logEmpty=false}var li=document.createElement('li');li.textContent=t;l.appendChild(li)}
+$('payBtn').addEventListener('click',function(){
+  var i=find(cust);if(!i||i.s!=='Pending')return;
+  $('payBtn').disabled=true;
+  var ref='DEMO'+Math.floor(100000+Math.random()*900000),m=$('pMeth').value;
+  i.s='Paid – Processing';flow=3;
+  $('pMsg').innerHTML='<span class="ok">Payment received via '+esc(m)+' (simulated). Ref '+ref+'</span><br><span style="color:var(--grey)">Matching payment to invoice…</span>';
+  logAdd('Payment received: '+inr(i.a)+' via '+m+', ref '+ref+' (simulated).');
+  setTimeout(function(){
+    logAdd('Matching amount '+inr(i.a)+' and reference '+ref+' to '+i.no+'…');flow=4;
+    setTimeout(function(){
+      i.s='Paid – Matched';flow=5;
+      logAdd(i.no+' matched and marked Paid – Matched.');
+      $('pMsg').innerHTML='<div style="background:#d1fae5;padding:15px;border-radius:8px;color:#047857;text-align:left"><h3 style="margin:0 0 8px">Payment Successful!</h3><p>Invoice: '+esc(i.no)+'</p><p>Amount: '+inr(i.a)+'</p><b>Status: Paid – Matched</b><p style="margin-bottom:0;font-size:12px">This is a simulated payment confirmation.</p></div>';
+      render();
+    },1300);
+  },1200);
+  render();
+});
+defaults();render();
+</script>
+</body>
+</html>
